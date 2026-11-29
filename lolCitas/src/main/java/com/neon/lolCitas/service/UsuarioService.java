@@ -2,17 +2,20 @@ package com.neon.lolCitas.service;
 
 import com.neon.lolCitas.dto.LoginRequest;
 import com.neon.lolCitas.dto.RegistroRequest;
+import com.neon.lolCitas.dto.SesionResponse;
 import com.neon.lolCitas.dto.UsuarioResponse;
 import com.neon.lolCitas.exception.ApiException;
 import com.neon.lolCitas.model.Rol;
 import com.neon.lolCitas.model.Usuario;
 import com.neon.lolCitas.repository.UsuarioRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -25,13 +28,15 @@ public class UsuarioService {
 
 	private final UsuarioRepository repo;
 	private final PasswordEncoder encoder;
+	private final TokenService tokens;
 
 	/** Hash de relleno para que el login tarde lo mismo exista o no el correo */
 	private final String hashRelleno;
 
-	public UsuarioService(UsuarioRepository repo, PasswordEncoder encoder) {
+	public UsuarioService(UsuarioRepository repo, PasswordEncoder encoder, TokenService tokens) {
 		this.repo = repo;
 		this.encoder = encoder;
+		this.tokens = tokens;
 		this.hashRelleno = encoder.encode("relleno-para-tiempo-constante");
 	}
 
@@ -74,7 +79,7 @@ public class UsuarioService {
 		}
 	}
 
-	public UsuarioResponse login(LoginRequest req) {
+	public SesionResponse login(LoginRequest req) {
 		String correo = normalizarCorreo(req.correo());
 		String password = req.password() == null ? "" : req.password();
 
@@ -85,7 +90,38 @@ public class UsuarioService {
 		if (u == null || !ok) {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos.", null);
 		}
-		return UsuarioResponse.de(u);
+		return SesionResponse.de(u, tokens.crear(u));
+	}
+
+	// ===== Acciones de administrador =====
+
+	public List<UsuarioResponse> listar() {
+		return repo.findAll(Sort.by("id")).stream().map(UsuarioResponse::de).toList();
+	}
+
+	public UsuarioResponse cambiarRol(Long id, Rol nuevoRol, Long idAdminActual) {
+		if (nuevoRol == null) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "Indica el rol: USUARIO o ADMIN.", "rol");
+		}
+		Usuario u = buscar(id);
+		if (u.getId().equals(idAdminActual) && nuevoRol != Rol.ADMIN) {
+			throw new ApiException(HttpStatus.BAD_REQUEST,
+					"No puedes quitarte a ti mismo el rol de administrador.", "rol");
+		}
+		u.setRol(nuevoRol);
+		return UsuarioResponse.de(repo.save(u));
+	}
+
+	public void eliminar(Long id, Long idAdminActual) {
+		if (id.equals(idAdminActual)) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "No puedes eliminar tu propia cuenta.", null);
+		}
+		repo.delete(buscar(id));
+	}
+
+	private Usuario buscar(Long id) {
+		return repo.findById(id).orElseThrow(() ->
+				new ApiException(HttpStatus.NOT_FOUND, "Usuario no encontrado.", null));
 	}
 
 	public static String normalizarCorreo(String correo) {

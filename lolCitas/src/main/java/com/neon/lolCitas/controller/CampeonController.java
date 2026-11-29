@@ -1,5 +1,6 @@
 package com.neon.lolCitas.controller;
 
+import com.neon.lolCitas.exception.ApiException;
 import com.neon.lolCitas.model.Campeon;
 import com.neon.lolCitas.repository.CampeonRepository;
 import org.springframework.data.domain.Sort;
@@ -30,9 +31,12 @@ public class CampeonController {
 		return repo.findById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
 	}
 
+	// Crear, editar y eliminar: solo ADMIN (lo controla AdminInterceptor)
+
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public Campeon crear(@RequestBody Campeon campeon) {
+		validar(campeon);
 		campeon.setId(null);
 		return repo.save(campeon);
 	}
@@ -42,6 +46,7 @@ public class CampeonController {
 		if (!repo.existsById(id)) {
 			return ResponseEntity.notFound().build();
 		}
+		validar(datos);
 		datos.setId(id);
 		return ResponseEntity.ok(repo.save(datos));
 	}
@@ -53,5 +58,15 @@ public class CampeonController {
 		}
 		repo.deleteById(id);
 		return ResponseEntity.noContent().build();
+	}
+
+	private static void validar(Campeon c) {
+		if (c.getNombre() == null || c.getNombre().isBlank()) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "El nombre es obligatorio.", "nombre");
+		}
+		c.setNombre(c.getNombre().trim());
+		if (c.getDistanciaKm() != null && c.getDistanciaKm() < 0) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "La distancia no puede ser negativa.", "distancia_km");
+		}
 	}
 }
