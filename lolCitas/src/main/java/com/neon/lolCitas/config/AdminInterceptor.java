@@ -14,7 +14,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 /**
  * Protege las rutas de administrador.
  * - GET de /api/campeones y /api/productos: publico (lo usa la pagina normal).
- * - POST/PUT/DELETE de campeones y productos, y todo /api/usuarios (salvo login y registro):
+ * - POST/PUT/DELETE de campeones y productos, subir imagenes (/api/imagenes)
+ *   y todo /api/usuarios (salvo login y registro):
  *   necesitan el header "Authorization: Bearer <token>" de un usuario con rol ADMIN.
  */
 @Component

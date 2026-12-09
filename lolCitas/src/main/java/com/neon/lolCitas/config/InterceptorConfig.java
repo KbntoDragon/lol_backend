@@ -16,7 +16,7 @@ public class InterceptorConfig implements WebMvcConfigurer {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(adminInterceptor)
-				.addPathPatterns("/api/campeones/**", "/api/productos/**", "/api/usuarios/**")
+				.addPathPatterns("/api/campeones/**", "/api/productos/**", "/api/usuarios/**", "/api/imagenes/**")
 				.excludePathPatterns("/api/usuarios/login", "/api/usuarios/registro");
 	}
 }
